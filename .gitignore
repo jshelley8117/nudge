@@ -31,3 +31,4 @@ terraform.rc
 *tfplan*
 *.plan
 
+.DS_Store
