@@ -1,0 +1,65 @@
+name: 'Terraform Destroy'
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to destroy'
+        type: choice
+        options:
+          - non_prod
+          - prod
+        required: true
+        default: non_prod
+      confirm:
+        description: 'Type "destroy" to confirm'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  destroy:
+    name: "Terraform Destroy (${{ inputs.environment }})"
+    runs-on: ubuntu-latest
+    # Uses the GitHub environment of the same name, so its protection rules (required reviewers) gate the run.
+    environment: ${{ inputs.environment }}
+    if: inputs.confirm == 'destroy'
+
+    env:
+      TF_ENV: ${{ inputs.environment }}
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: terraform
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Authenticate to Google Cloud
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v4
+      with:
+        terraform_version: "~1.10.0"
+
+    - name: Terraform Init
+      run: terraform init -input=false -backend-config="prefix=nudge/terraform/state/${TF_ENV}"
+
+    - name: Terraform Plan Destroy
+      env:
+        TFVARS: ${{ secrets.TFVARS }}
+      run: |
+        printf '%s\n' "$TFVARS" > ci.tfvars
+        terraform plan -destroy -var-file=ci.tfvars -input=false -out=destroy.tfplan
+
+    - name: Terraform Apply Destroy
+      run: terraform apply -input=false destroy.tfplan
