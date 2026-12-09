@@ -1,5 +1,5 @@
 locals {
-    api_id = "${var.project_name}-${var.region}-${var.environment}-api"
+    id = "${var.project_name}-${var.region}-${var.environment}-api"
 }
 
 resource "google_api_gateway_api" "primary" {
@@ -22,4 +22,10 @@ resource "google_api_gateway_api_config" "primary" {
   lifecycle {
     create_before_destroy = true
   }
+}
+
+resource "google_api_gateway_gateway" "primary" {
+  provider = google-beta
+  api_config = google_api_gateway_api_config.primary.id
+  gateway_id = "my-gateway"
 }
