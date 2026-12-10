@@ -1,0 +1,19 @@
+swagger: "2.0"
+info:
+  title: nudge-apigateway-config
+  version: 1.0.0
+schemes:
+  - https
+produces:
+  - application/json
+x-google-backend:
+  address: https://backend.example.com  #TODO: replace current address value with GKE backend
+paths:
+  #TODO: replace placeholder health path with actual path.
+  /health:
+    get:
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        "200":
+          description: OK
