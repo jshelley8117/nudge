@@ -4,12 +4,12 @@ locals {
   api_gateway_id       = "${var.project_name}-${var.region}-${var.environment}-gateway"
 }
 
-resource "google_api_gateway_api" "primary" {
+resource "google_api_gateway_api" "nudge_gke_api" {
   provider = google-beta
   api_id   = local.api_id
 }
 
-resource "google_api_gateway_api_config" "primary" {
+resource "google_api_gateway_api_config" "nudge_gke_api_config" {
   provider             = google-beta
   api                  = google_api_gateway_api.primary.api_id
   api_config_id_prefix = local.api_config_id_prefix
@@ -26,7 +26,7 @@ resource "google_api_gateway_api_config" "primary" {
   }
 }
 
-resource "google_api_gateway_gateway" "primary" {
+resource "google_api_gateway_gateway" "nudge_gke_api_gateway" {
   provider   = google-beta
   api_config = google_api_gateway_api_config.primary.id
   gateway_id = local.api_gateway_id
