@@ -1,7 +1,7 @@
 locals {
-  api_id         = "${var.project_name}-${var.environment}-api"
-  api_config_id  = "${var.project_name}-${var.environment}-api-config"
-  api_gateway_id = "${var.project_name}-${var.region}-${var.environment}-gateway"
+  api_id               = "${var.project_name}-${var.environment}-api"
+  api_config_id_prefix = "${var.project_name}-${var.environment}-api-config-"
+  api_gateway_id       = "${var.project_name}-${var.region}-${var.environment}-gateway"
 }
 
 resource "google_api_gateway_api" "nudge_gke_api" {
@@ -10,9 +10,9 @@ resource "google_api_gateway_api" "nudge_gke_api" {
 }
 
 resource "google_api_gateway_api_config" "nudge_gke_api_config" {
-  provider      = google-beta
-  api           = google_api_gateway_api.nudge_gke_api.api_id
-  api_config_id = local.api_config_id
+  provider             = google-beta
+  api                  = google_api_gateway_api.nudge_gke_api.api_id
+  api_config_id_prefix = local.api_config_id_prefix
 
   openapi_documents {
     document {
