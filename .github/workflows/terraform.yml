@@ -79,7 +79,6 @@ jobs:
 
     env:
       GAR_LOCATION: us-central1
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       IMAGE_REPO: ${{ github.ref == 'refs/heads/main' && 'nudge_prod' || 'nudge-nonprod' }}
 
     outputs:
@@ -102,7 +101,7 @@ jobs:
         id: build
         working-directory: core-java
         run: |
-          IMAGE="${GAR_LOCATION}-docker.pkg.dev/${GCP_PROJECT_ID}/${IMAGE_REPO}/core-java:${GITHUB_SHA}"
+          IMAGE="${GAR_LOCATION}-docker.pkg.dev/${GOOGLE_CLOUD_PROJECT}/${IMAGE_REPO}/core-java:${GITHUB_SHA}" 
           docker build --tag "$IMAGE" .
           docker push "$IMAGE"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
