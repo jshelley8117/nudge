@@ -75,7 +75,7 @@ jobs:
     if: github.event_name == 'push' && !failure() && !cancelled()
     needs: [base]
     runs-on: ubuntu-latest
-    environment: ${{ github.ref == 'refs/heads/main' &&  'prod' || 'non_prod '}}
+    environment: ${{ github.ref == 'refs/heads/main' &&  'prod' || 'non_prod'}}
 
     env:
       GAR_LOCATION: us-central1
