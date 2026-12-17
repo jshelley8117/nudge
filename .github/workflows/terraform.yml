@@ -75,17 +75,42 @@ jobs:
     if: github.event_name == 'push' && !failure() && !cancelled()
     needs: [base]
     runs-on: ubuntu-latest
-    environment: ${{ github.ref == 'refs/heads/main' && 'nudge_prod' || 'nudge-nonprod' }}
+    environment: ${{ github.ref == 'refs/heads/main' &&  'prod' || 'non_prod '}}
 
     env:
       GAR_LOCATION: us-central1
-      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-      IMAGE_REPO
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      IMAGE_REPO: ${{ github.ref == 'refs/heads/main' && 'nudge_prod' || 'nudge-nonprod' }}
+
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${GAR_LOCATION}-docker.pkg.dev" --quiet
+
+      - name: Build and push image
+        id: build
+        working-directory: core-java
+        run: |
+          IMAGE="${GAR_LOCATION}-docker.pkg.dev/${GCP_PROJECT_ID}/${IMAGE_REPO}/core-java:${GITHUB_SHA}"
+          docker build --tag "$IMAGE" .
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
   branch:
     name: "Terraform Branch (${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }} / ${{ github.ref_name }})"
     if: github.event_name == 'push' && !failure() && !cancelled()
-    needs: [base]
+    needs: [base, build-image]
     runs-on: ubuntu-latest
     environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }}
 
@@ -96,6 +121,7 @@ jobs:
     env:
       TF_ENV: ${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }}
       BRANCH_NAME: ${{ github.ref_name }}
+      APP_IMAGE: ${{ needs.build-image.outputs.image }}
 
     defaults:
       run:
@@ -143,7 +169,7 @@ jobs:
           TFVARS: ${{ secrets.TFVARS }}
         run: |
           printf '%s\n' "$TFVARS" > ci.tfvars
-          terraform plan -var-file=ci.tfvars -var="branch_slug=${{ steps.slug.outputs.branch_slug }}" -var="base_state_prefix=nudge/terraform/state/${TF_ENV}" -input=false -out=tfplan
+          terraform plan -var-file=ci.tfvars -var="branch_slug=${{ steps.slug.outputs.branch_slug }}" -var="base_state_prefix=nudge/terraform/state/${TF_ENV}" -var="app_image=${APP_IMAGE}" -input=false -out=tfplan
 
       - name: Terraform Apply
         run: terraform apply -auto-approve -input=false tfplan
