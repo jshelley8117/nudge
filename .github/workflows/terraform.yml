@@ -1,57 +1,149 @@
 name: 'Terraform'
 
 on:
-  push: # Omitting branches means it runs on pushes to every branch
+  push:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to apply base infrastructure to'
+        type: choice
+        options:
+          - non_prod
+          - prod
+        required: true
+        default: non_prod
 
 permissions:
   contents: read
   id-token: write
 
 jobs:
-  terraform:
-    name: "Terraform (${{ github.ref == 'refs/heads/main' && 'main' || 'non_prod' }})"
+  base:
+    name: "Terraform Base (${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'prod' }})"
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }}
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'prod' }}
+
+    concurrency:
+      group: terraform-base-${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'prod' }}
+      cancel-in-progress: false
 
     env:
-      TF_ENV: ${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }}
+      TF_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'prod' }}
 
     defaults:
       run:
         shell: bash
-        working-directory: terraform
+        working-directory: terraform/base
 
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: Authenticate to Google Cloud
-      uses: google-github-actions/auth@v3
-      with:
-        workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-        service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
-    - name: Setup Terraform
-      uses: hashicorp/setup-terraform@v4
-      with:
-        terraform_version: "~1.10.0"
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.10.0"
 
-    - name: Terraform Format
-      run: terraform fmt -check -recursive
+      - name: Terraform Format
+        run: terraform fmt -check -recursive
 
-    - name: Terraform Init
-      run: terraform init -backend-config="prefix=nudge/terraform/state/${TF_ENV}"
+      - name: Terraform Init
+        run: terraform init -input=false -backend-config="prefix=nudge/terraform/state/${TF_ENV}"
 
-    - name: Terraform Validate
-      run: terraform validate
+      - name: Terraform Validate
+        run: terraform validate
 
-    - name: Terraform Plan
-      env:
-        TFVARS: ${{ secrets.TFVARS }}
-      run: |
-        printf '%s\n' "$TFVARS" > ci.tfvars
-        terraform plan -var-file=ci.tfvars -input=false -out=tfplan
+      - name: Terraform Plan
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+        run: |
+          printf '%s\n' "$TFVARS" > ci.tfvars
+          terraform plan -var-file=ci.tfvars -input=false -out=tfplan
 
-    - name: Terraform Apply
-      run: terraform apply -auto-approve -input=false tfplan
+      - name: Terraform Apply
+        run: terraform apply -auto-approve -input=false tfplan
 
+  build-image:
+    name: "Build Image (${{ github.ref_name }})"
+    if: github.event_name == 'push' && !failure() && !cancelled()
+    needs: [base]
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'nudge_prod' || 'nudge-nonprod' }}
+
+    env:
+      GAR_LOCATION: us-central1
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      IMAGE_REPO
+
+  branch:
+    name: "Terraform Branch (${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }} / ${{ github.ref_name }})"
+    if: github.event_name == 'push' && !failure() && !cancelled()
+    needs: [base]
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }}
+
+    concurrency:
+      group: terraform-branch-${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }}-${{ github.ref_name }}
+      cancel-in-progress: false
+
+    env:
+      TF_ENV: ${{ github.ref == 'refs/heads/main' && 'prod' || 'non_prod' }}
+      BRANCH_NAME: ${{ github.ref_name }}
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: terraform/branch
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Compute Branch Slug
+        id: slug
+        run: |
+          if [ "$BRANCH_NAME" = "main" ]; then
+            SLUG="main"
+          else
+            HASH=$(printf '%s' "$BRANCH_NAME" | sha256sum | cut -c1-6)
+            CLEAN=$(printf '%s' "$BRANCH_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-25 | sed -E 's/-+$//')
+            SLUG="${CLEAN:-b}-${HASH}"
+          fi
+          echo "branch_slug=$SLUG" >> "$GITHUB_OUTPUT"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.10.0"
+
+      - name: Terraform Format
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init
+        run: terraform init -input=false -backend-config="prefix=nudge/terraform/state/${TF_ENV}/branches/${{ steps.slug.outputs.branch_slug }}"
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+        run: |
+          printf '%s\n' "$TFVARS" > ci.tfvars
+          terraform plan -var-file=ci.tfvars -var="branch_slug=${{ steps.slug.outputs.branch_slug }}" -var="base_state_prefix=nudge/terraform/state/${TF_ENV}" -input=false -out=tfplan
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve -input=false tfplan

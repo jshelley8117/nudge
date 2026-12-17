@@ -20,3 +20,9 @@ variable "project_name" {
   type        = string
   default     = "nudge"
 }
+
+variable "shared_gateway_ip" {
+  description = "External IP of the shared Gateway. Leave empty until the Gateway is provisioned"
+  type        = string
+  default     = ""
+}
