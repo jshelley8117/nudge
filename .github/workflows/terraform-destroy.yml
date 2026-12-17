@@ -3,6 +3,14 @@ name: 'Terraform Destroy'
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: 'Layer to destroy'
+        type: choice
+        options:
+          - branch
+          - base
+        required: true
+        default: branch
       environment:
         description: 'Environment to destroy'
         type: choice
@@ -11,6 +19,11 @@ on:
           - prod
         required: true
         default: non_prod
+      branch_name:
+        description: 'Git branch name to destroy (required when target is branch)'
+        type: string
+        required: false
+        default: ''
       confirm:
         description: 'Type "destroy" to confirm'
         type: string
@@ -22,44 +35,71 @@ permissions:
 
 jobs:
   destroy:
-    name: "Terraform Destroy (${{ inputs.environment }})"
+    name: "Terraform Destroy (${{ inputs.environment }} / ${{ inputs.target }})"
     runs-on: ubuntu-latest
-    # Uses the GitHub environment of the same name, so its protection rules (required reviewers) gate the run.
     environment: ${{ inputs.environment }}
     if: inputs.confirm == 'destroy'
 
+    concurrency:
+      group: terraform-${{ inputs.target }}-${{ inputs.environment }}-${{ inputs.branch_name }}
+      cancel-in-progress: false
+
     env:
       TF_ENV: ${{ inputs.environment }}
+      TARGET: ${{ inputs.target }}
+      BRANCH_NAME: ${{ inputs.branch_name }}
 
     defaults:
       run:
         shell: bash
-        working-directory: terraform
+        working-directory: terraform/${{ inputs.target }}
 
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: Authenticate to Google Cloud
-      uses: google-github-actions/auth@v3
-      with:
-        workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-        service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - name: Resolve State Prefix & Args
+        id: target
+        run: |
+          if [ "$TARGET" = "base" ]; then
+            echo "prefix=nudge/terraform/state/${TF_ENV}" >> "$GITHUB_OUTPUT"
+            echo "extra_var=" >> "$GITHUB_OUTPUT"
+          else
+            if [ -z "$BRANCH_NAME" ]; then
+              echo "branch_name is required when target is 'branch'" >&2
+              exit 1
+            fi
+            if [ "$BRANCH_NAME" = "main" ]; then
+              SLUG="main"
+            else
+              HASH=$(printf '%s' "$BRANCH_NAME" | sha256sum | cut -c1-6)
+              CLEAN=$(printf '%s' "$BRANCH_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-25 | sed -E 's/-+$//')
+              SLUG="${CLEAN:-b}-${HASH}"
+            fi
+            echo "prefix=nudge/terraform/state/${TF_ENV}/branches/${SLUG}" >> "$GITHUB_OUTPUT"
+            echo "extra_var=-var=branch_slug=${SLUG}" >> "$GITHUB_OUTPUT"
+          fi
 
-    - name: Setup Terraform
-      uses: hashicorp/setup-terraform@v4
-      with:
-        terraform_version: "~1.10.0"
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
-    - name: Terraform Init
-      run: terraform init -input=false -backend-config="prefix=nudge/terraform/state/${TF_ENV}"
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.10.0"
 
-    - name: Terraform Plan Destroy
-      env:
-        TFVARS: ${{ secrets.TFVARS }}
-      run: |
-        printf '%s\n' "$TFVARS" > ci.tfvars
-        terraform plan -destroy -var-file=ci.tfvars -input=false -out=destroy.tfplan
+      - name: Terraform Init
+        run: terraform init -input=false -backend-config="prefix=${{ steps.target.outputs.prefix }}"
 
-    - name: Terraform Apply Destroy
-      run: terraform apply -input=false destroy.tfplan
+      - name: Terraform Plan Destroy
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+        run: |
+          printf '%s\n' "$TFVARS" > ci.tfvars
+          terraform plan -destroy -var-file=ci.tfvars ${{ steps.target.outputs.extra_var }} -input=false -out=destroy.tfplan
+
+      - name: Terraform Apply Destroy
+        run: terraform apply -input=false destroy.tfplan
