@@ -23,6 +23,27 @@ output "shared_gateway_address" {
   value       = try(kubernetes_manifest.shared_gateway.object.status.addresses[0].value, null)
 }
 
+output "sql_instance_name" {
+  description = "Name of the shared Cloud SQL instance. Branches create their databases on it"
+  value       = google_sql_database_instance.shared.name
+}
+
+output "sql_private_ip_address" {
+  description = "Private IP of the shared Cloud SQL instance, reachable from GKE pods in the VPC"
+  value       = google_sql_database_instance.shared.private_ip_address
+}
+
+output "sql_admin_user" {
+  description = "Admin user name for the shared Cloud SQL instance, used by branch grant Jobs"
+  value       = google_sql_user.admin.name
+}
+
+output "sql_admin_password" {
+  description = "Admin password for the shared Cloud SQL instance"
+  value       = random_password.sql_admin.result
+  sensitive   = true
+}
+
 output "image_repository_url" {
   description = "Base address for pushing images, without the image name or tag"
   value       = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.nudge_images.repository_id}"
