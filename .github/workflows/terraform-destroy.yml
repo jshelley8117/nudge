@@ -77,7 +77,7 @@ jobs:
               SLUG="${CLEAN:-b}-${HASH}"
             fi
             echo "prefix=nudge/terraform/state/${TF_ENV}/branches/${SLUG}" >> "$GITHUB_OUTPUT"
-            echo "extra_var=-var=branch_slug=${SLUG}" >> "$GITHUB_OUTPUT"
+            echo "extra_var=-var=branch_slug=${SLUG} -var=base_state_prefix=nudge/terraform/state/${TF_ENV} -var=app_image=unused-on-destroy" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Authenticate to Google Cloud
