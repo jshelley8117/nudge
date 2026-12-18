@@ -6,6 +6,8 @@ locals {
 resource "google_sql_database" "branch" {
   name     = local.db_name
   instance = local.sql_instance_name
+
+  depends_on = [google_sql_user.branch]
 }
 
 # Special characters are disabled so the password can be dropped into a JDBC URL without escaping.
