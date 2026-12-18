@@ -1,3 +1,23 @@
 spring:
   application:
     name: core-java
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration
+
+nudge:
+  plaid:
+    client-id: ${NUDGE_PLAID_CLIENT_ID:}
+    secret: ${NUDGE_PLAID_SECRET:}
+    environment: ${NUDGE_PLAID_ENVIRONMENT:sandbox}
+    client-name: Nudge
+    products:
+      - auth
+    country-codes:
+      - US
+    language: en
+    webhook-url: ${NUDGE_PLAID_WEBHOOK_URL:}
+  registration:
+    # Base64-encoded 256-bit AES key used to encrypt Plaid access tokens at rest.
+    access-token-key: ${NUDGE_REGISTRATION_ACCESS_TOKEN_KEY:}
