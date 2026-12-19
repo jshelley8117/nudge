@@ -17,3 +17,22 @@ nudge:
   registration:
     # Base64-encoded 256-bit AES key used to encrypt Plaid access tokens at rest.
     access-token-key: ${NUDGE_REGISTRATION_ACCESS_TOKEN_KEY:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  server:
+    # Intentionally separate health endpoints away from the port the actual Java Service listens to
+    port: 8081
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never # default; avoids leaking internal metadata on public ports
+      group:
+        readiness:
+          # By default, readiness only checks `readinessState`.
+          # Adding `db` to ensure K8s stios routing traffic when PostgreSQL is unreachable. 
+          include: readinessState, db
