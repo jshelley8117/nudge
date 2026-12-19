@@ -27,31 +27,31 @@ resource "kubernetes_manifest" "branch_route" {
 resource "kubernetes_manifest" "app_health_check_policy" {
   manifest = {
     apiVersion = "networking.gke.io/v1"
-    kind = "HealthCheckPolicy"
+    kind       = "HealthCheckPolicy"
     metadata = {
-      name = "${local.resource_prefix}-health-check"
+      name      = "${local.resource_prefix}-health-check"
       namespace = kubernetes_namespace_v1.branch.metadata[0].name
-      labels = local.common_labels
+      labels    = local.common_labels
     }
     spec = {
       default = {
-        checkIntervalSec = 10
-        timeoutSec = 3
-        healthyThreshold = 1
+        checkIntervalSec   = 10
+        timeoutSec         = 3
+        healthyThreshold   = 1
         unhealthyThreshold = 3
         config = {
           type = "HTTP"
           httpHealthCheck = {
             portSpecification = "USE_FIXED_PORT"
-            port = 8081
-            requestPath = "/actuator/health/readiness"
+            port              = 8081
+            requestPath       = "/actuator/health/readiness"
           }
         }
       }
       targetRef = {
         group = ""
-        kind = "Service"
-        name = kubernetes_service_v1.app.metadata[0].name
+        kind  = "Service"
+        name  = kubernetes_service_v1.app.metadata[0].name
       }
     }
   }
