@@ -62,8 +62,8 @@ resource "kubernetes_deployment_v1" "app" {
               path = "/actuator/health/liveness"
               port = "management"
             }
-            failure_threshold = 30
-            period_seconds    = 2
+            failure_threshold = 45 # 45 x 3s = 135s seconds before failing
+            period_seconds    = 3
           }
 
           # Restarts the container only if the app itself is broken/unresponsive
