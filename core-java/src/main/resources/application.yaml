@@ -1,6 +1,8 @@
 spring:
   application:
     name: core-java
+  lifecycle:
+    timeout-per-shutdown-phase: 20s # When SIGTERM arrives, Spring immediatly flips /actuator/health/readiness to 503_OUT_OF_SERVICE, stops accepting new requests, and waits for up to 20s for in-flight requests to finish out
   
 nudge:
   plaid:
@@ -18,6 +20,9 @@ nudge:
     # Base64-encoded 256-bit AES key used to encrypt Plaid access tokens at rest.
     access-token-key: ${NUDGE_REGISTRATION_ACCESS_TOKEN_KEY:}
 
+server:
+  shutdown: graceful 
+
 management:
   endpoints:
     web:
@@ -34,5 +39,5 @@ management:
       group:
         readiness:
           # By default, readiness only checks `readinessState`.
-          # Adding `db` to ensure K8s stios routing traffic when PostgreSQL is unreachable. 
+          # Adding `db` to ensure K8s stops routing traffic when PostgreSQL is unreachable. 
           include: readinessState, db
