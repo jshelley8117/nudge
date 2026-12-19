@@ -27,12 +27,12 @@ resource "kubernetes_deployment_v1" "app" {
           image = var.app_image
 
           port {
-            name = "http"
+            name           = "http"
             container_port = 8080
           }
 
           port {
-            name = "management"
+            name           = "management"
             container_port = 8081
           }
 
@@ -63,7 +63,7 @@ resource "kubernetes_deployment_v1" "app" {
               port = "management"
             }
             failure_threshold = 30
-            period_seconds = 2
+            period_seconds    = 2
           }
 
           # Restarts the container only if the app itself is broken/unresponsive
@@ -72,8 +72,8 @@ resource "kubernetes_deployment_v1" "app" {
               path = "/actuator/health/liveness"
               port = "management"
             }
-            period_seconds = 10
-            timeout_seconds = 3
+            period_seconds    = 10
+            timeout_seconds   = 3
             failure_threshold = 3
           }
 
@@ -83,8 +83,8 @@ resource "kubernetes_deployment_v1" "app" {
               path = "/actuator/health/readiness"
               port = "management"
             }
-            period_seconds = 10
-            timeout_seconds = 3
+            period_seconds    = 10
+            timeout_seconds   = 3
             failure_threshold = 3
           }
         }
