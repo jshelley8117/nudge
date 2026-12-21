@@ -7,7 +7,7 @@ schemes:
 produces:
   - application/json
 x-google-backend:
-  address: https://backend.example.com  #TODO: replace current address value with GKE backend
+  address: ${backend_address}
 paths:
   #TODO: replace placeholder health path with actual path.
   /health:

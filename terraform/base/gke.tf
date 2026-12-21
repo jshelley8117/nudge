@@ -11,4 +11,8 @@ resource "google_container_cluster" "primary" {
 
   # This is false so that the cluster can be deleted via terraform without manual console intervention
   deletion_protection = false
+
+  gateway_api_config {
+    channel = "CHANNEL_STANDARD"
+  }
 }
