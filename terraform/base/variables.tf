@@ -26,3 +26,8 @@ variable "shared_gateway_ip" {
   type        = string
   default     = ""
 }
+
+variable "ci_service_account" {
+  description = "Email of the Github Actions service account allowed to push images to Artifact Registry"
+  type        = string
+}
