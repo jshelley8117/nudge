@@ -57,4 +57,4 @@ jobs:
           TFVARS: ${{ secrets.TFVARS }}
         run: |
           printf '%s\n' "$TFVARS" > ci.tfvars
-          terraform destroy -auto-approve -var-file=ci.tfvars -var="branch_slug=${{ steps.slug.outputs.branch_slug }}" -input=false
+          terraform destroy -auto-approve -var-file=ci.tfvars -var="branch_slug=${{ steps.slug.outputs.branch_slug }}" -var="base_state_prefix=nudge/terraform/state/non_prod" -var="app_image=unused-on-destroy" -input=false

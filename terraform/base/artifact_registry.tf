@@ -22,3 +22,21 @@ resource "google_artifact_registry_repository" "nudge_images" {
     }
   }
 }
+
+data "google_project" "current" {}
+
+resource "google_artifact_registry_repository_iam_member" "ci_writer" {
+  project    = var.project_id
+  location   = google_artifact_registry_repository.nudge_images.location
+  repository = google_artifact_registry_repository.nudge_images.name
+  role       = "roles/artifactregistry.writer"
+  member     = "serviceAccount:${var.ci_service_account}"
+}
+
+resource "google_artifact_registry_repository_iam_member" "gke_reader" {
+  project    = var.project_id
+  location   = google_artifact_registry_repository.nudge_images.location
+  repository = google_artifact_registry_repository.nudge_images.name
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${data.google_project.current.number}-compute@developer.gserviceaccount.com"
+}

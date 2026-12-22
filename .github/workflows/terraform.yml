@@ -102,7 +102,7 @@ jobs:
         working-directory: core-java
         run: |
           IMAGE="${GAR_LOCATION}-docker.pkg.dev/${GOOGLE_CLOUD_PROJECT}/${IMAGE_REPO}/core-java:${GITHUB_SHA}" 
-          docker build --tag "$IMAGE" .
+          docker build --provenance=false --sbom=false --tag "$IMAGE" .
           docker push "$IMAGE"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
