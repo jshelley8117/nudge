@@ -79,7 +79,7 @@ jobs:
 
     env:
       GAR_LOCATION: us-central1
-      IMAGE_REPO: ${{ github.ref == 'refs/heads/main' && 'nudge_prod' || 'nudge-nonprod' }}
+      IMAGE_REPO: ${{ github.ref == 'refs/heads/main' && 'nudge-prod' || 'nudge-nonprod' }}
 
     outputs:
       image: ${{ steps.build.outputs.image }}
@@ -87,6 +87,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
@@ -99,11 +101,17 @@ jobs:
 
       - name: Build and push image
         id: build
-        working-directory: core-java
         run: |
-          IMAGE="${GAR_LOCATION}-docker.pkg.dev/${GOOGLE_CLOUD_PROJECT}/${IMAGE_REPO}/core-java:${GITHUB_SHA}" 
-          docker build --provenance=false --sbom=false --tag "$IMAGE" .
-          docker push "$IMAGE"
+          CORE_SHA=$(git log -n 1 --format=%H -- core-java/)
+          IMAGE="${GAR_LOCATION}-docker.pkg.dev/${GOOGLE_CLOUD_PROJECT}/${IMAGE_REPO}/core-java:${CORE_SHA}"
+
+          if gcloud artifacts docker images describe "$IMAGE" >/dev/null 2>&1; then
+            echo "Image $IMAGE already exists in Artifact Registry; skipping build."
+          else 
+            docker build --provenance=false --sbom=false --tag "$IMAGE" core-java
+            docker push "$IMAGE"
+          fi
+
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
   branch:

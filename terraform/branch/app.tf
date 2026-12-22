@@ -21,12 +21,19 @@ resource "kubernetes_deployment_v1" "app" {
       }
 
       spec {
+        termination_grace_period_seconds = 30
         container {
           name  = "app"
           image = var.app_image
 
           port {
+            name           = "http"
             container_port = 8080
+          }
+
+          port {
+            name           = "management"
+            container_port = 8081
           }
 
           # Autopilot bills for what pods request. Without this it assumes about 0.5 vCPU and 2Gi memory.
@@ -47,6 +54,38 @@ resource "kubernetes_deployment_v1" "app" {
           env {
             name  = "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE"
             value = "3"
+          }
+
+          # Gives the JVM + Spring + JPA time to boot before liveness/readiness kicks in
+          startup_probe {
+            http_get {
+              path = "/actuator/health/liveness"
+              port = "management"
+            }
+            failure_threshold = 45 # 45 x 3s = 135s seconds before failing
+            period_seconds    = 3
+          }
+
+          # Restarts the container only if the app itself is broken/unresponsive
+          liveness_probe {
+            http_get {
+              path = "/actuator/health/liveness"
+              port = "management"
+            }
+            period_seconds    = 10
+            timeout_seconds   = 3
+            failure_threshold = 3
+          }
+
+          # Control whether the Service routes traffic to this pod
+          readiness_probe {
+            http_get {
+              path = "/actuator/health/readiness"
+              port = "management"
+            }
+            period_seconds    = 10
+            timeout_seconds   = 3
+            failure_threshold = 3
           }
         }
       }
